@@ -887,6 +887,26 @@ var generatedTools = map[string]mcp.Tool{
 			DestructiveHint: mcp.ToBoolPtr(false),
 		},
 	},
+	"merge_faults": {
+		Name:        "merge_faults",
+		Description: "Merge one fault into another. The fault in fault_id is removed: its notices and comments move to target_fault_id, and its tags, assignee and resolved or ignored state are dropped. Runs in the background, so success means queued, not done." + confirmNote,
+		InputSchema: mcp.ToolInputSchema{
+			Type: "object",
+			Properties: map[string]any{
+				"fault_id":        map[string]any{"description": "The ID of the fault to merge away; it is removed", "type": "string"},
+				"project_id":      map[string]any{"description": "The ID of the project containing both faults", "type": "string"},
+				"target_fault_id": map[string]any{"description": "The ID of the fault to keep", "type": "string"},
+				"confirm":         confirmParam,
+			},
+			Required:             []string{"fault_id", "project_id", "target_fault_id"},
+			AdditionalProperties: false,
+		},
+		Annotations: mcp.ToolAnnotation{
+			Title:           "Merge Faults",
+			ReadOnlyHint:    mcp.ToBoolPtr(false),
+			DestructiveHint: mcp.ToBoolPtr(true),
+		},
+	},
 	"query_insights": {
 		Name:        "query_insights",
 		Description: "Execute a BadgerQL query against Insights data. Requires reference topics: queries, badgerql (fetch via get_reference; skip topics still visible in your context). To visualize or share results, also fetch the charts topic.",

@@ -147,6 +147,7 @@ func TestNewServerWithCatalog(t *testing.T) {
 		{"create_fault_comment", false},
 		{"update_fault_comment", false},
 		{"delete_fault_comment", false},
+		{"merge_faults", false},
 	}
 	for _, c := range cases {
 		tool, ok := byName[c.name]

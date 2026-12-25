@@ -63,9 +63,9 @@ func TestEveryAdvertisedParameterReachesTheRequest(t *testing.T) {
 			args := wireArgs(tool, param)
 			api.reset()
 			text := callToolText(t, s, tool.Name, args)
-			method := ""
+			writesOnly := false
 			if tool.Confirm {
-				// The first call only previews; the delete happens on the second,
+				// The first call only previews; the write happens on the second,
 				// with the token the preview gave, and that's the request to check.
 				m := confirmToken.FindStringSubmatch(text)
 				if m == nil {
@@ -75,9 +75,9 @@ func TestEveryAdvertisedParameterReachesTheRequest(t *testing.T) {
 				args["confirm"] = m[1]
 				api.reset()
 				text = callToolText(t, s, tool.Name, args)
-				method = http.MethodDelete
+				writesOnly = true
 			}
-			if !api.saw(method, wire, param, args[param]) {
+			if !api.saw(writesOnly, wire, param, args[param]) {
 				t.Errorf("%s.%s: not sent (%s); tool said: %s", tool.Name, param, wire, text)
 			}
 		}
@@ -267,14 +267,14 @@ func (a *recordingAPI) reset() {
 	a.mu.Unlock()
 }
 
-// saw reports whether a request (with method, when given) carried value where
+// saw reports whether a request (only a write, with writesOnly) carried value where
 // wire says, as the value itself rather than only its key: a field sent empty
 // or zero hasn't reached the API.
-func (a *recordingAPI) saw(method, in, name string, value any) bool {
+func (a *recordingAPI) saw(writesOnly bool, in, name string, value any) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	for _, r := range a.requests {
-		if method != "" && r.method != method {
+		if writesOnly && r.method == http.MethodGet {
 			continue
 		}
 		switch in {

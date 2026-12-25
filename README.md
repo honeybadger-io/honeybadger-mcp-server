@@ -253,7 +253,7 @@ This version talks to Honeybadger's v3 Data API. If you're upgrading:
 
 ## Tools
 
-Delete tools (`delete_project`, `delete_dashboard`, `delete_alarm`, `delete_check_in`, `delete_fault_comment`, `delete_integration`, `delete_ingestion_key`, `delete_site`) take two calls. The first call deletes nothing: it returns a preview of what will be deleted and a `confirm` token. The deletion runs only when the tool is called again with the same arguments and that token, which expires after 10 minutes and is valid only for the same resource and caller. Tokens aren't single-use: until it expires, a token stays valid even if the user declined the deletion it was issued for.
+Delete tools (`delete_project`, `delete_dashboard`, `delete_alarm`, `delete_check_in`, `delete_fault_comment`, `delete_integration`, `delete_ingestion_key`, `delete_site`) take two calls. The first call deletes nothing: it returns a preview of what will be deleted and a `confirm` token. The deletion runs only when the tool is called again with the same arguments and that token, which expires after 10 minutes and is valid only for the same resource and caller. `merge_faults` works the same way, because a merge removes the source fault; its token is valid only for that source and target. Tokens aren't single-use: until it expires, a token stays valid even if the user declined the change it was issued for.
 
 <!-- BEGIN GENERATED TOOLS: run make generate; edit openapi/tools.yaml, not this list -->
 
@@ -300,9 +300,9 @@ Delete tools (`delete_project`, `delete_dashboard`, `delete_alarm`, `delete_chec
   - `asana_workspace_id` : Asana workspace for the project's Asana integration. Null clears it. (string or null, optional)
   - `customer_throttle` : Notices accepted per minute before throttling. Null clears it. (integer or null, optional)
 
-- **delete_project** - Delete a Honeybadger project and all of its data. Deleting takes two calls: the first deletes nothing and returns a preview with a confirmation token. Show the preview to the user, and only if they approve, call again with the same arguments and confirm set to that token. _(changes data; hidden in read-only mode)_
+- **delete_project** - Delete a Honeybadger project and all of its data. This takes two calls: the first changes nothing and returns a preview with a confirmation token. Show the preview to the user, and only if they approve, call again with the same arguments and confirm set to that token. _(changes data; hidden in read-only mode)_
   - `project_id` : The ID of the project to delete (string, required)
-  - `confirm` : Confirmation token from this tool's previous preview. Pass it only after the user has approved the deletion shown in that preview. (string, optional)
+  - `confirm` : Confirmation token from this tool's previous preview. Pass it only after the user has approved what that preview shows. (string, optional)
 
 - **get_project_occurrence_counts** - Get occurrence counts over time, for one project or across every project the credential can reach.
   - `project_id` : Optional project ID. Omit to report across every project the credential can reach. (string, optional)
@@ -338,6 +338,12 @@ Delete tools (`delete_project`, `delete_dashboard`, `delete_alarm`, `delete_chec
   - `resolved` : Whether the fault is resolved (boolean, optional)
   - `snooze` : Stop the fault's notifications for an hour, a day, or a week. Send null to end a snooze. Notices are still recorded, and a resolved fault that recurs is still unresolved; only notifications stop. Replaces any existing snooze. Cannot be combined with snooze_occurrences. (string or null, optional)
   - `snooze_occurrences` : Stop the fault's notifications until this many more occurrences arrive: 10, 100, or 1000. With 10, the eleventh notifies. Otherwise like snooze. Cannot be combined with snooze. (number, optional)
+
+- **merge_faults** - Merge one fault into another. The fault in fault_id is removed: its notices and comments move to target_fault_id, and its tags, assignee and resolved or ignored state are dropped. Runs in the background, so success means queued, not done. This takes two calls: the first changes nothing and returns a preview with a confirmation token. Show the preview to the user, and only if they approve, call again with the same arguments and confirm set to that token. _(changes data; hidden in read-only mode)_
+  - `project_id` : The ID of the project containing both faults (string, required)
+  - `fault_id` : The ID of the fault to merge away; it is removed (string, required)
+  - `target_fault_id` : The ID of the fault to keep (string, required)
+  - `confirm` : Confirmation token from this tool's previous preview. Pass it only after the user has approved what that preview shows. (string, optional)
 
 - **get_fault_counts** - Get fault count statistics for a project, with optional filtering. Requires reference topic: errors (fetch via get_reference; skip if still visible in your context) for the q search syntax.
   - `project_id` : The ID of the project to get fault counts for (string, required)
@@ -383,11 +389,11 @@ Delete tools (`delete_project`, `delete_dashboard`, `delete_alarm`, `delete_chec
   - `comment_id` : The ID of the comment (string, required)
   - `body` : The comment text (must not be blank) (string, required)
 
-- **delete_fault_comment** - Delete an existing comment from a fault. An account-scoped API Token can delete a comment only when it can manage the project. Deleting takes two calls: the first deletes nothing and returns a preview with a confirmation token. Show the preview to the user, and only if they approve, call again with the same arguments and confirm set to that token. _(changes data; hidden in read-only mode)_
+- **delete_fault_comment** - Delete an existing comment from a fault. An account-scoped API Token can delete a comment only when it can manage the project. This takes two calls: the first changes nothing and returns a preview with a confirmation token. Show the preview to the user, and only if they approve, call again with the same arguments and confirm set to that token. _(changes data; hidden in read-only mode)_
   - `project_id` : The ID of the project containing the fault (string, required)
   - `fault_id` : The ID of the fault the comments belong to (string, required)
   - `comment_id` : The ID of the comment (string, required)
-  - `confirm` : Confirmation token from this tool's previous preview. Pass it only after the user has approved the deletion shown in that preview. (string, optional)
+  - `confirm` : Confirmation token from this tool's previous preview. Pass it only after the user has approved what that preview shows. (string, optional)
 
 ### Uptime sites
 
@@ -431,10 +437,10 @@ Delete tools (`delete_project`, `delete_dashboard`, `delete_alarm`, `delete_chec
   - `validate_ssl` : Fail the check when the TLS certificate doesn't validate. Defaults to true. (boolean or null, optional)
   - `active` : Whether the site is checked. Defaults to true. (boolean or null, optional)
 
-- **delete_site** - Stop monitoring an uptime site and delete it. Deleting takes two calls: the first deletes nothing and returns a preview with a confirmation token. Show the preview to the user, and only if they approve, call again with the same arguments and confirm set to that token. _(changes data; hidden in read-only mode)_
+- **delete_site** - Stop monitoring an uptime site and delete it. This takes two calls: the first changes nothing and returns a preview with a confirmation token. Show the preview to the user, and only if they approve, call again with the same arguments and confirm set to that token. _(changes data; hidden in read-only mode)_
   - `project_id` : The ID of the project the site belongs to (string, required)
   - `site_id` : The ID of the site to delete, a UUID (string, required)
-  - `confirm` : Confirmation token from this tool's previous preview. Pass it only after the user has approved the deletion shown in that preview. (string, optional)
+  - `confirm` : Confirmation token from this tool's previous preview. Pass it only after the user has approved what that preview shows. (string, optional)
 
 - **list_site_outages** - List an uptime site's outages, newest first: when it went down and came back up, with the status and reason from the failing check. Use it to explain a down or up event. To page back, pass the previous response's next_created_before as created_before.
   - `project_id` : The ID of the project the site belongs to (string, required)
@@ -478,10 +484,10 @@ Delete tools (`delete_project`, `delete_dashboard`, `delete_alarm`, `delete_chec
   - `cron_timezone` : Rails time zone name, e.g. 'Eastern Time (US & Canada)' or 'London', not IANA. (string or null, optional)
   - `slug` : URL-friendly identifier used to report the check-in (string or null, optional)
 
-- **delete_check_in** - Delete a check-in. This also deletes the check-in's reporting history. Deleting takes two calls: the first deletes nothing and returns a preview with a confirmation token. Show the preview to the user, and only if they approve, call again with the same arguments and confirm set to that token. _(changes data; hidden in read-only mode)_
+- **delete_check_in** - Delete a check-in. This also deletes the check-in's reporting history. This takes two calls: the first changes nothing and returns a preview with a confirmation token. Show the preview to the user, and only if they approve, call again with the same arguments and confirm set to that token. _(changes data; hidden in read-only mode)_
   - `project_id` : The ID of the project the check-in belongs to (string, required)
   - `check_in_id` : The ID of the check-in to delete (string, required)
-  - `confirm` : Confirmation token from this tool's previous preview. Pass it only after the user has approved the deletion shown in that preview. (string, optional)
+  - `confirm` : Confirmation token from this tool's previous preview. Pass it only after the user has approved what that preview shows. (string, optional)
 
 - **list_check_in_events** - List a check-in's history, newest first: each time it reported, went missing or was paused. Use it to explain a check_in_missing or check_in_reporting event. To page back, pass the previous response's next_created_before as created_before.
   - `project_id` : The ID of the project the check-in belongs to (string, required)
@@ -546,10 +552,10 @@ Delete tools (`delete_project`, `delete_dashboard`, `delete_alarm`, `delete_chec
   - `site_ids` : Sites that notify: a list, [] for none, or null for all (including later ones). Omit to follow all on create. (array or null, optional)
   - `threshold` : Occurrences within rate before rate_exceeded fires; must be greater than 0 (integer or null, optional)
 
-- **delete_integration** - Delete a notification integration. Faults lose their links to the issues it created; the issues stay in the tracker. Deleting takes two calls: the first deletes nothing and returns a preview with a confirmation token. Show the preview to the user, and only if they approve, call again with the same arguments and confirm set to that token. _(changes data; hidden in read-only mode)_
+- **delete_integration** - Delete a notification integration. Faults lose their links to the issues it created; the issues stay in the tracker. This takes two calls: the first changes nothing and returns a preview with a confirmation token. Show the preview to the user, and only if they approve, call again with the same arguments and confirm set to that token. _(changes data; hidden in read-only mode)_
   - `integration_id` : The ID of the integration to delete (string, required)
   - `project_id` : The ID of the project the integration belongs to (string, required)
-  - `confirm` : Confirmation token from this tool's previous preview. Pass it only after the user has approved the deletion shown in that preview. (string, optional)
+  - `confirm` : Confirmation token from this tool's previous preview. Pass it only after the user has approved what that preview shows. (string, optional)
 
 ### Dashboards
 
@@ -573,10 +579,10 @@ Delete tools (`delete_project`, `delete_dashboard`, `delete_alarm`, `delete_chec
   - `title` : A new title for the dashboard (string, optional)
   - `widgets` : Replaces the widgets: one left out is removed; send a widget's id from get_dashboard to keep it. Shape: get_reference topic dashboards. (array, optional)
 
-- **delete_dashboard** - Delete an Insights dashboard. Deleting takes two calls: the first deletes nothing and returns a preview with a confirmation token. Show the preview to the user, and only if they approve, call again with the same arguments and confirm set to that token. _(changes data; hidden in read-only mode)_
+- **delete_dashboard** - Delete an Insights dashboard. This takes two calls: the first changes nothing and returns a preview with a confirmation token. Show the preview to the user, and only if they approve, call again with the same arguments and confirm set to that token. _(changes data; hidden in read-only mode)_
   - `dashboard_id` : The ID of the dashboard to delete (string, required)
   - `project_id` : The ID of the project the dashboard belongs to (string, required)
-  - `confirm` : Confirmation token from this tool's previous preview. Pass it only after the user has approved the deletion shown in that preview. (string, optional)
+  - `confirm` : Confirmation token from this tool's previous preview. Pass it only after the user has approved what that preview shows. (string, optional)
 
 ### Alarms
 
@@ -613,10 +619,10 @@ Delete tools (`delete_project`, `delete_dashboard`, `delete_alarm`, `delete_chec
   - `stream_ids` : Stream IDs from list_streams (not slugs), replacing the set; at least one. Null resets to every current stream. (array or null, optional)
   - `trigger_config` : Object replacing the whole trigger, in the shape create_alarm takes. Shape: get_reference topic alarms. (object, optional)
 
-- **delete_alarm** - Delete an Insights alarm. Deleting takes two calls: the first deletes nothing and returns a preview with a confirmation token. Show the preview to the user, and only if they approve, call again with the same arguments and confirm set to that token. _(changes data; hidden in read-only mode)_
+- **delete_alarm** - Delete an Insights alarm. This takes two calls: the first changes nothing and returns a preview with a confirmation token. Show the preview to the user, and only if they approve, call again with the same arguments and confirm set to that token. _(changes data; hidden in read-only mode)_
   - `alarm_id` : The ID of the alarm to delete (string, required)
   - `project_id` : The ID of the project the alarm belongs to (string, required)
-  - `confirm` : Confirmation token from this tool's previous preview. Pass it only after the user has approved the deletion shown in that preview. (string, optional)
+  - `confirm` : Confirmation token from this tool's previous preview. Pass it only after the user has approved what that preview shows. (string, optional)
 
 ### Ingestion keys
 
@@ -632,10 +638,10 @@ Delete tools (`delete_project`, `delete_dashboard`, `delete_alarm`, `delete_chec
   - `label` : New label for the key; null clears it (string or null, optional)
   - `project_id` : The ID of the project the Ingestion Key belongs to (string, required)
 
-- **delete_ingestion_key** - Delete an Ingestion Key. Apps sending with this key will no longer be able to send data. Deleting takes two calls: the first deletes nothing and returns a preview with a confirmation token. Show the preview to the user, and only if they approve, call again with the same arguments and confirm set to that token. _(changes data; hidden in read-only mode)_
+- **delete_ingestion_key** - Delete an Ingestion Key. Apps sending with this key will no longer be able to send data. This takes two calls: the first changes nothing and returns a preview with a confirmation token. Show the preview to the user, and only if they approve, call again with the same arguments and confirm set to that token. _(changes data; hidden in read-only mode)_
   - `ingestion_key_id` : The ID of the Ingestion Key to delete (string, required)
   - `project_id` : The ID of the project the Ingestion Key belongs to (string, required)
-  - `confirm` : Confirmation token from this tool's previous preview. Pass it only after the user has approved the deletion shown in that preview. (string, optional)
+  - `confirm` : Confirmation token from this tool's previous preview. Pass it only after the user has approved what that preview shows. (string, optional)
 
 ### Insights
 

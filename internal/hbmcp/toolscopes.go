@@ -27,6 +27,7 @@ var toolOperations = map[string][]string{
 
 	"list_faults":               {"listFaults"},
 	"get_fault":                 {"getFault"},
+	"merge_faults":              {"mergeFaults"},
 	"list_fault_notices":        {"listNotices"},
 	"list_fault_affected_users": {"listFaultAffectedUsers"},
 
