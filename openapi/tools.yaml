@@ -9,7 +9,7 @@
 #   exclude: <reason>            leave a spec field out
 #   as: date + reason            MCP takes a date; the handler converts it
 #   shallow: <topic>             advertise only the top-level type
-#   confirm: true                delete gated on a confirmation token
+#   confirm: true                write gated on a confirmation token
 #   handwritten: true            the definition stays in Go
 #   long: <reason>               a description over the cap (300 tool, 120 parameter)
 #
@@ -142,6 +142,16 @@ get_fault:
 
 update_fault:
   handwritten: true # resolved/ignored booleans and snooze null map onto nine operations
+
+merge_faults:
+  operation: mergeFaults
+  confirm: true
+  title: Merge Faults
+  description: "Merge one fault into another. The fault in fault_id is removed: its notices and comments move to target_fault_id, and its tags, assignee and resolved or ignored state are dropped. Runs in the background, so success means queued, not done."
+  params:
+    project_id: { description: The ID of the project containing both faults }
+    fault_id: { description: The ID of the fault to merge away; it is removed }
+    target_fault_id: { description: The ID of the fault to keep }
 
 get_fault_counts:
   operation: getFaultSummary

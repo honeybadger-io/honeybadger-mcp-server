@@ -54,6 +54,10 @@ name and ids to both (see `handleDeleteProject` in `projects.go`).
 for any `delete_*` tool that deletes without a valid token or isn't listed in
 its `deleteToolArgs`.
 
+`merge_faults` uses the same gate, with `confirmPreview(...)` for its wording,
+because a merge removes the source fault. `confirm: true` works on any operation
+that writes.
+
 Run `GOWORK=off go test ./...` before committing.
 
 Handlers live in `internal/hbmcp/` grouped by domain (`faults.go`, `alarms.go`,

@@ -23,7 +23,6 @@ type spec struct {
 // parameters by name, each resolved to plain JSON Schema.
 type operation struct {
 	id     string
-	method string
 	params map[string]param
 	scopes []string
 	// rules are the body's top-level conditions (allOf, if/then and the like),
@@ -76,7 +75,7 @@ func loadSpec(bundle []byte) (*spec, error) {
 }
 
 func (d *spec) describe(method string, shared []any, raw map[string]any, defaultScopes []string) (*operation, error) {
-	op := &operation{method: method, params: map[string]param{}, scopes: defaultScopes}
+	op := &operation{params: map[string]param{}, scopes: defaultScopes}
 	d.problems = &op.problems
 	defer func() { d.problems = nil }()
 	if sec, ok := raw["security"]; ok {
