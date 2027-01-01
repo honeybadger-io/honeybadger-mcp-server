@@ -93,6 +93,14 @@ func RegisterFaultTools(r *toolRegistrar, v3ClientFor V3ClientFactory) {
 		},
 	)
 
+	// merge_faults tool
+	r.AddTool(
+		generatedTool("merge_faults"),
+		func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+			return handleMergeFaults(ctx, v3ClientFor(ctx), req)
+		},
+	)
+
 	// list_fault_notices tool
 	r.AddTool(
 		generatedTool("list_fault_notices"),
@@ -397,6 +405,73 @@ func stateName(field string, value bool) string {
 		return field
 	}
 	return "un" + field
+}
+
+// handleMergeFaults merges fault_id into target_fault_id. The source fault is
+// removed, so swapped ids lose the fault the caller meant to keep; the preview
+// describes both.
+func handleMergeFaults(ctx context.Context, client *apiv3.Client, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	projectID, sourceID, msg := requireProjectAndFault(req)
+	if msg != "" {
+		return mcp.NewToolResultError(msg), nil
+	}
+	targetID := req.GetString("target_fault_id", "")
+	if targetID == "" {
+		return mcp.NewToolResultError("target_fault_id is required"), nil
+	}
+	if sourceID == targetID {
+		return mcp.NewToolResultError("fault_id and target_fault_id are the same: a fault cannot be merged into itself"), nil
+	}
+
+	if !deletionConfirmed(ctx, req, "merge_faults", projectID, sourceID, targetID) {
+		source, sourceHidden, err := describeFault(ctx, client, projectID, sourceID)
+		if err != nil {
+			return mcp.NewToolResultError(fmt.Sprintf("Failed to look up fault %s: %v", sourceID, err)), nil
+		}
+		target, targetHidden, err := describeFault(ctx, client, projectID, targetID)
+		if err != nil {
+			return mcp.NewToolResultError(fmt.Sprintf("Failed to look up fault %s: %v", targetID, err)), nil
+		}
+		summary := fmt.Sprintf("merge %s into %s", source, target)
+		if sourceHidden || targetHidden {
+			summary += " (details not shown: this credential is not allowed to read faults, though it may be allowed to merge them)"
+		}
+		summary += fmt.Sprintf(". Fault %s will be removed: its notices and comments move to fault %s, and its tags, assignee and resolved or ignored state are dropped",
+			sourceID, targetID)
+		return confirmPreview(ctx, req, "Not merged", "merge_faults", summary, projectID, sourceID, targetID), nil
+	}
+
+	merge, err := client.Faults.Merge(ctx, projectID, sourceID, targetID)
+	if err != nil {
+		return mcp.NewToolResultError(fmt.Sprintf("Failed to merge faults: %v", err)), nil
+	}
+	// The API answers before the merge runs, and until it finishes the source
+	// still reads as an ordinary fault.
+	return jsonResult(struct {
+		Status string `json:"status"`
+		*apiv3.FaultMerge
+		Note string `json:"note"`
+	}{"queued", merge, "The merge runs in the background. Until it finishes, the source fault can still be read and changed."})
+}
+
+// describeFault names a fault for a merge preview, by id alone (hidden) when
+// the credential may not read it.
+func describeFault(ctx context.Context, client *apiv3.Client, projectID, faultID string) (description string, hidden bool, err error) {
+	fault, err := client.Faults.Get(ctx, projectID, faultID)
+	if unreadable(err) {
+		return "fault " + faultID, true, nil
+	}
+	if err != nil {
+		return "", false, err
+	}
+	details := fmt.Sprintf("%s: %q", nullableString(fault.Klass), excerpt(fault.Message, 80))
+	if env := nullableString(fault.Environment); env != "" {
+		details += ", " + env
+	}
+	if fault.NoticesCount != nil {
+		details += fmt.Sprintf(", %d notices", *fault.NoticesCount)
+	}
+	return fmt.Sprintf("fault %s (%s)", faultID, details), false, nil
 }
 
 func handleListFaultNotices(ctx context.Context, client *apiv3.Client, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {

@@ -35,7 +35,7 @@ type Tool struct {
 	Title       string
 	Description string
 	ReadOnly    bool
-	// Confirm marks a delete gated on a confirmation token. The confirm
+	// Confirm marks a write gated on a confirmation token. The confirm
 	// parameter and its note are added when rendering, so their text stays
 	// with the gate in the hbmcp package.
 	Confirm bool
@@ -263,11 +263,8 @@ func (b *toolBuilder) checkTool(ops []*operation) {
 	if !b.spec.Confirm {
 		return
 	}
-	for _, op := range ops {
-		if op.method != "DELETE" {
-			b.fail("%s: confirm needs a DELETE operation", b.name)
-			return
-		}
+	if readOnly(ops) {
+		b.fail("%s: confirm needs an operation that writes", b.name)
 	}
 }
 

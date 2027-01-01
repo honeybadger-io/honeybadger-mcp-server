@@ -61,7 +61,7 @@ func Generate(bundle, overlay []byte) ([]byte, error) {
 	return src, nil
 }
 
-// writeTool writes one tool as an mcp.Tool literal. A delete gated on confirm
+// writeTool writes one tool as an mcp.Tool literal. A tool gated on confirm
 // gets the confirm parameter and note from the hbmcp package, where the gate is.
 func writeTool(b *bytes.Buffer, t Tool) {
 	fmt.Fprintf(b, "%q: {\nName: %q,\n", t.Name, t.Name)

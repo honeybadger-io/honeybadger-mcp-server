@@ -11,7 +11,7 @@ import (
 	"github.com/mark3labs/mcp-go/mcp"
 )
 
-const confirmNote = " Deleting takes two calls: the first deletes nothing and returns a preview with a confirmation token. Show the preview to the user, and only if they approve, call again with the same arguments and confirm set to that token."
+const confirmNote = " This takes two calls: the first changes nothing and returns a preview with a confirmation token. Show the preview to the user, and only if they approve, call again with the same arguments and confirm set to that token."
 
 // Signs for stdio, where one process mints and verifies every token; http
 // mode injects a signer keyed by the shared MCP_CONFIRM_SECRET instead.
@@ -48,13 +48,14 @@ func confirmCaller(ctx context.Context) string {
 	return ""
 }
 
-const confirmParamDescription = "Confirmation token from this tool's previous preview. Pass it only after the user has approved the deletion shown in that preview."
+const confirmParamDescription = "Confirmation token from this tool's previous preview. Pass it only after the user has approved what that preview shows."
 
-// confirmParam is the confirm parameter's schema in generated delete tools.
+// confirmParam is the confirm parameter's schema in generated tools gated on it.
 var confirmParam = map[string]any{"type": "string", "description": confirmParamDescription}
 
 // deletionConfirmed reports whether req carries a live token minted for this
-// tool and these ids by the same caller.
+// tool and these ids by the same caller. merge_faults uses it too: a merge
+// removes the source fault.
 func deletionConfirmed(ctx context.Context, req mcp.CallToolRequest, tool string, ids ...any) bool {
 	token := req.GetString("confirm", "")
 	return token != "" && confirmSigner(ctx).Valid(token, confirmCaller(ctx), tool, ids, time.Now())
@@ -63,14 +64,20 @@ func deletionConfirmed(ctx context.Context, req mcp.CallToolRequest, tool string
 // deletionPreview is what a delete handler returns instead of deleting;
 // summary completes "This will permanently ...".
 func deletionPreview(ctx context.Context, req mcp.CallToolRequest, tool, summary string, ids ...any) *mcp.CallToolResult {
+	return confirmPreview(ctx, req, "Not deleted", tool, summary, ids...)
+}
+
+// confirmPreview is deletionPreview for any gated tool; not says what the call
+// didn't do, such as "Not deleted".
+func confirmPreview(ctx context.Context, req mcp.CallToolRequest, not, tool, summary string, ids ...any) *mcp.CallToolResult {
 	notice := ""
 	if req.GetString("confirm", "") != "" {
 		notice = "The confirm token was invalid or expired. "
 	}
 	token := confirmSigner(ctx).Mint(confirmCaller(ctx), tool, ids, time.Now())
 	return mcp.NewToolResultText(fmt.Sprintf(
-		"%sNot deleted. This will permanently %s. Show this to the user and ask them to approve. Only if they approve, call %s again with the same arguments and confirm set to %q (valid for %d minutes).",
-		notice, summary, tool, token, int(confirmtoken.TTL.Minutes())))
+		"%s%s. This will permanently %s. Show this to the user and ask them to approve. Only if they approve, call %s again with the same arguments and confirm set to %q (valid for %d minutes).",
+		notice, not, summary, tool, token, int(confirmtoken.TTL.Minutes())))
 }
 
 func excerpt(s string, max int) string {

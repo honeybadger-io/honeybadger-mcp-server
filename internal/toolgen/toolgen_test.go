@@ -190,6 +190,14 @@ delete_widget:
 	}
 }
 
+// Not every irreversible operation is a DELETE: merging faults is a POST.
+func TestConfirmIsAllowedOnAnyWrite(t *testing.T) {
+	tool := buildOne(t, strings.Replace(createWidget, "  title: Create Widget", "  confirm: true\n  title: Create Widget", 1))
+	if !tool.Confirm {
+		t.Error("Confirm = false")
+	}
+}
+
 func TestHandwrittenToolsAreSkipped(t *testing.T) {
 	tools, err := Build(fixture(t), []byte("get_reference:\n  handwritten: true\n"))
 	if err != nil || len(tools) != 0 {
@@ -227,9 +235,9 @@ func TestOverlayProblemsFailGeneration(t *testing.T) {
 			strings.Replace(createWidget, "name: { description: Widget name. }", "name: { description: Widget name., as: date }", 1),
 			"create_widget.name: as needs a reason",
 		},
-		"confirm on a POST": {
-			strings.Replace(createWidget, "  title: Create Widget", "  confirm: true\n  title: Create Widget", 1),
-			"create_widget: confirm needs a DELETE operation",
+		"confirm on a read": {
+			"search_widgets:\n  operation: searchWidgets\n  confirm: true\n  title: T\n  description: D.\n  params: {q: {description: x}}\n",
+			"search_widgets: confirm needs an operation that writes",
 		},
 		"operations disagree": {
 			"get_counts:\n  operations: [getProjectCounts, listCountsBySize]\n  title: T\n  description: D.\n  params: {project_id: {description: x}, period: {description: x}}\n",
